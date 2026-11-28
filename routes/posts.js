@@ -3,6 +3,7 @@ const Database = require('../db/database');
 const PostRepo = require('../repositories/postRepo');
 const CommentRepo = require('../repositories/commentRepo');
 const {requireLogin, requireRole} = require('../middleware/auth');
+const eventSender = require('../services/securityEvents');
 
 const router = express.Router();
 const db = Database.getInstance();
@@ -32,7 +33,7 @@ router.post('/posts', requireLogin, async (req, res) => { //creating a post
 
     let error = null;
     if (!title || title.length > 100) error = 'Title must be 1-100 characters';
-    else if (!body || body.length > 5000) error = 'Body must be under 1-5,000 characters';
+    else if (!body || body.length > 5000) error = 'Body must be 1-5,000 characters';
 
     if (error) {
         return res.status(400).render('new-post', {
@@ -62,9 +63,24 @@ router.post('/posts/:id/delete', requireLogin, async (req, res) => { //user can 
     const isOwner = post.user_id === req.session.user.id;
     const isAdmin = req.session.user.role === 'admin';
     if(!isOwner && !isAdmin){
+        eventSender.record('ACCESS_DENIED', {
+            userId: req.session.user.id,
+            username: req.session.user.username, 
+            ip: req.ip,
+            details: 'delete post ' + post.id
+        });
         return res.status(403).send('You can only delete posts you created'); // checks user role and ownership
     }
     await posts.delete(post.id);
+
+    if(!isOwner) {
+        eventSender.record('ADMIN_DELETE_POST', {
+            userId: req.session.user.id,
+            username: req.session.user.username, 
+            ip: req.ip,
+            details: 'post ' + post.id + ' by user ' + post.user_id
+        });
+    }
     res.redirect('/');
 });
 
@@ -101,6 +117,12 @@ router.post('/comments/:id/delete', requireRole('admin'), async (req, res) => { 
         return res.status(404).send('comment not found');
     }
     await comments.delete(comment.id);
+    eventSender.record('ADMIN_DELETE_COMMENT', {
+        userId: req.session.user.id,
+        username: req.session.user.username, 
+        ip: req.ip,
+        details: 'comment ' + comment.id + ' on post ' + comment.post_id
+    });
     res.redirect(`/posts/${comment.post_id}`);
 }); 
 

@@ -2,6 +2,7 @@ const express = require('express');
 const Database = require('../db/database');
 const UserRepo = require('../repositories/userRepo');
 const AuthService = require('../services/authService');
+const eventSender = require('../services/securityEvents');
 
 const router = express.Router();
 const auth = new AuthService(// new authService
@@ -19,23 +20,24 @@ router.post('/register', async (req, res) =>{ //POST /register
     const {username,email, password, confirmPassword} = req.body;
 
      //register validation
-     let error = null;
-     if( !username || !email || !password) error = 'all fields must be entered';
-     else if (password.length <12) error = 'Password must be at least 12 characters long';
-     else if (password !== confirmPassword) error = 'Passwords do not match';
+    let error = null;
+    if( !username || !email || !password) error = 'all fields must be entered';
+    else if (password.length <12) error = 'Password must be at least 12 characters long';
+    else if (password !== confirmPassword) error = 'Passwords do not match';
 
-     if (error) {
-         return res.status(400).render('register', {
-             title: 'Register', 
-             error, 
-             username, 
-             email
-            });
-     }
+    if (error) {
+        return res.status(400).render('register', {
+            title: 'Register', 
+            error, 
+            username, 
+            email
+        });
+    }
 
     try {
         
         await auth.register(username,email,password);
+        eventSender.record('REGISTER', {username, ip: req.ip});
         res.redirect('/login?registered=1');//redirects user to login after registration
     } catch (error){
         res.status(400).render('register', {
@@ -53,6 +55,7 @@ router.post('/login', async (req, res) =>  { // POST /login + authentication
         const user = await auth.login(username, password);
 
         if (!user) {
+            eventSender.record('LOGIN_FAILED', {username, ip: req.ip});
             return res.status(401).render('login', {
                 title: 'Log In',
                 error: 'Invalid username or password',
@@ -60,11 +63,13 @@ router.post('/login', async (req, res) =>  { // POST /login + authentication
             });
         }
 
+
         req.session.user = {
             id: user.id,
             username: user.username,
             role: user.role
         };
+        eventSender.record('LOGIN_SUCCESS', {userId: user.id, username: user.username, ip: req.ip});
 
         res.redirect('/');
     } catch (error){
@@ -77,6 +82,11 @@ router.post('/login', async (req, res) =>  { // POST /login + authentication
 });
 
 router.post('/logout', (req,res) => { //POST /logout + kill session
+    eventSender.record('LOGOUT', {
+        userId: req.session.user?.id, 
+        username: req.session.user?.username,
+        ip: req.ip
+    });
     req.session.destroy((error) => {
         if (error) {
             return res.status(500).send('unable to log out');
