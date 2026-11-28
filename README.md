@@ -20,23 +20,35 @@ git
 ## Installation
 
 git clone https://github.com/TomByrne200/SAD_Project_24255424.git
+
 cd SAD_Project_24255424
+
 git checkout main/secure/insecure
+
 npm install
+
+copy .env.example to .env and set SSESSION_SECRET to a lonf random value
+
 npm run seed
+
 npm start
+
 open http://localhost:3000
 
 ## Test Accounts
 
 Username - admin, bruno, alex
+
 password - AdminPwd1999!, BrunoPwd2026!, AlexPwd2008!
+
 role - only applies to admin = admin
 
 ## Scripts
 
 npm start - runs app
+
 npm run dev - run with auto restart nodemon
+
 npm run seed - Reset database to default test accounts
 
 ## License
