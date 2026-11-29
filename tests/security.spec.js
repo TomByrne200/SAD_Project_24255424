@@ -15,7 +15,7 @@ function watchDialogs(page){
 test.describe(`SECURITY TESTS, (${INSECURE ? 'insecure' : 'secure'} branch)`, () => {
 
     test('Security Test 1 SQL Injection: bypass login', async ({ page }) =>{
-        await login(page, "'admin' --", 'anything');
+        await login(page, "admin' --", 'anything');
         if (INSECURE) {
             await expect(page.getByText('logged in as admin')).toBeVisible();
         } else {
